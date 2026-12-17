@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.VisualScripting;
 using UnityEngine;
 
 public class PlayerMagnet : MonoBehaviour
@@ -7,7 +8,11 @@ public class PlayerMagnet : MonoBehaviour
     private PlayerPolarityVisual playerPolarityVisual;
     private MagneticPolarity? activePolarity;
 
-    private List<MagneticObject> targetObjs = new List<MagneticObject>();
+    [SerializeField]
+    private int maxHits = 30;
+    private RaycastHit[] hits;
+    private HashSet<MagneticObject> currentTargets = new HashSet<MagneticObject>();
+    private HashSet<MagneticObject> previousTargets = new HashSet<MagneticObject>();
 
     [SerializeField]
     private Camera cam;
@@ -28,6 +33,7 @@ public class PlayerMagnet : MonoBehaviour
     {
         playerInput = GetComponent<PlayerInputReader>();
         playerPolarityVisual = GetComponentInChildren<PlayerPolarityVisual>();
+        hits = new RaycastHit[maxHits];
     }
 
     void Update()
@@ -37,13 +43,16 @@ public class PlayerMagnet : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (activePolarity == null)
+        previousTargets.Clear();
+        previousTargets.AddRange(currentTargets);
+        currentTargets.Clear();
+
+        if (activePolarity != null)
         {
-            UpdateTargetOutlines(new List<MagneticObject>());
-            return;
+            DetectMagneticObjects();
         }
 
-        DetectMagneticObjects();
+        UpdateTargetOutlines();
     }
 
     private void UpdateActivePolarity()
@@ -67,21 +76,16 @@ public class PlayerMagnet : MonoBehaviour
         Vector3 aimPoint = ray.GetPoint(magnetDistance);
         Vector3 direction = (aimPoint - origin).normalized;
 
-        List<MagneticObject> newTargets = new List<MagneticObject>();
+        int count = Physics.SphereCastNonAlloc(origin, magnetRadius, direction, hits, magnetDistance, magneticLayer);
 
-        RaycastHit[] hits = Physics.SphereCastAll(origin, magnetRadius, direction, magnetDistance, magneticLayer);
-        foreach (RaycastHit hit in hits)
+        if (count == maxHits) Debug.LogWarning("Magnet hit buffer full. Consider increasing maxHits.");
+
+        for (int i = 0; i < count; i++)
         {
-            MagneticObject newTarget = hit.collider.GetComponent<MagneticObject>();
+            if (!hits[i].collider.TryGetComponent(out MagneticObject newTarget)) continue;
+            if (currentTargets.Contains(newTarget)) continue;
+            currentTargets.Add(newTarget);
 
-            if (newTarget == null)
-            {
-                continue;
-            }
-            if (!newTargets.Contains(newTarget))
-            {
-                newTargets.Add(newTarget);
-            }
             Rigidbody rb = newTarget.GetComponent<Rigidbody>();
             if (rb == null) continue;
 
@@ -98,27 +102,17 @@ public class PlayerMagnet : MonoBehaviour
             float force = Mathf.Lerp(maxMagneticForce, minMagneticForce, distanceFactor);
             rb.AddForce(forceDir * force, ForceMode.Force);
         }
-        UpdateTargetOutlines(newTargets);
-
     }
 
-    private void UpdateTargetOutlines(List<MagneticObject> newTargets)
+    private void UpdateTargetOutlines()
     {
-        foreach (MagneticObject target in targetObjs)
+        foreach (MagneticObject target in previousTargets)
         {
-            if (!newTargets.Contains(target))
-            {
-                target.SetOutline(false);
-            }
+            if (!currentTargets.Contains(target)) target.SetOutline(false);
         }
-        foreach (MagneticObject target in newTargets)
+        foreach (MagneticObject target in currentTargets)
         {
-            if (!targetObjs.Contains(target))
-            {
-                target.SetOutline(true);
-            }
+            if (!previousTargets.Contains(target)) target.SetOutline(true);
         }
-
-        targetObjs = newTargets;
     }
 }

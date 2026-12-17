@@ -101,6 +101,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3e441bc9e9917d64a9607e32550cd95b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMagnet
+  maxHits: 30
   cam: {fileID: 0}
   magnetRadius: 2
   magnetDistance: 15
