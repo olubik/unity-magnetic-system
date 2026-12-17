@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using Unity.VisualScripting;
 using UnityEngine;
 
 public class PlayerMagnet : MonoBehaviour
@@ -44,7 +43,7 @@ public class PlayerMagnet : MonoBehaviour
     void FixedUpdate()
     {
         previousTargets.Clear();
-        previousTargets.AddRange(currentTargets);
+        previousTargets.UnionWith(currentTargets);
         currentTargets.Clear();
 
         if (activePolarity != null)
